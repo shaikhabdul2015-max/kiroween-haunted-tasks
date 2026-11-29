@@ -403,3 +403,89 @@ window.addEventListener('DOMContentLoaded', () => {
     targetCard.appendChild(bar);
   }
 });
+
+// === STEP 3: CO-OP BOSS RAID & INSTANT CLOUD SYNC ===
+let bossHP = parseInt(localStorage.getItem('kiroween_boss_hp') || '1000', 10);
+const bossMaxHP = 1000;
+
+function damageBoss(dmg) {
+  bossHP = Math.max(0, bossHP - dmg);
+  localStorage.setItem('kiroween_boss_hp', bossHP.toString());
+  updateBossUI();
+  if (bossHP === 0) {
+    alert("🏆 VICTORY! You & your Guild defeated Lord Procrastination! +500 Bonus XP!");
+    if (typeof xp !== "undefined") xp += 500;
+    bossHP = 1000;
+    localStorage.setItem('kiroween_boss_hp', '1000');
+    if (typeof saveAndRender === "function") saveAndRender();
+  }
+}
+
+function updateBossUI() {
+  const bar = document.getElementById('bossHpFill');
+  const txt = document.getElementById('bossHpText');
+  if (bar) bar.style.width = `${(bossHP / bossMaxHP) * 100}%`;
+  if (txt) txt.innerText = `${bossHP} / ${bossMaxHP} HP`;
+}
+
+function exportCloudSyncCode() {
+  const payload = {
+    tasks: typeof tasks !== "undefined" ? tasks : [],
+    xp: typeof xp !== "undefined" ? xp : 0,
+    bossHP: bossHP
+  };
+  const code = "KIRO-" + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  navigator.clipboard?.writeText(code).catch(() => {});
+  prompt("☁️ Copy your Cloud Sync Code (paste on any device to restore progress):", code);
+}
+
+function importCloudSyncCode() {
+  const code = prompt("📥 Paste your KIRO-... Cloud Sync Code here:");
+  if (!code || !code.trim().startsWith("KIRO-")) {
+    if (code) alert("❌ Invalid Sync Code! It must start with KIRO-");
+    return;
+  }
+  try {
+    const raw = decodeURIComponent(escape(atob(code.trim().replace("KIRO-", ""))));
+    const data = JSON.parse(raw);
+    if (Array.isArray(data.tasks) && typeof tasks !== "undefined") {
+      tasks.length = 0;
+      data.tasks.forEach(t => tasks.push(t));
+    }
+    if (typeof data.xp === "number" && typeof xp !== "undefined") xp = data.xp;
+    if (typeof data.bossHP === "number") {
+      bossHP = data.bossHP;
+      localStorage.setItem('kiroween_boss_hp', bossHP.toString());
+    }
+    if (typeof saveAndRender === "function") saveAndRender();
+    updateBossUI();
+    alert("✅ Cloud Sync Complete! All tasks, XP & Boss HP restored.");
+  } catch (e) {
+    alert("❌ Failed to decode Sync Code.");
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (document.getElementById('bossRaidCard')) return;
+  const ambientBar = document.getElementById('ambientBar');
+  const host = ambientBar ? ambientBar.parentElement : document.body;
+
+  const raidCard = document.createElement('div');
+  raidCard.id = 'bossRaidCard';
+  raidCard.style.cssText = 'margin-top:10px; padding:10px; border-radius:10px; border:1px solid rgba(239,68,68,0.4); background:rgba(127,29,29,0.2); width:100%; box-sizing:border-box;';
+  raidCard.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:6px;">
+      <span style="color:#fca5a5; font-weight:bold;">👹 GUILD BOSS: Lord Procrastination</span>
+      <span id="bossHpText" style="color:#fde047; font-weight:bold;">${bossHP} / ${bossMaxHP} HP</span>
+    </div>
+    <div style="width:100%; height:8px; background:#1f2937; border-radius:99px; overflow:hidden; margin-bottom:8px;">
+      <div id="bossHpFill" style="width:${(bossHP / bossMaxHP) * 100}%; height:100%; background:linear-gradient(90deg,#ef4444,#f97316); transition:width 0.3s;"></div>
+    </div>
+    <div style="display:flex; gap:6px; justify-content:space-between; flex-wrap:wrap;">
+      <button type="button" onclick="damageBoss(75)" style="flex:1; padding:5px 8px; border-radius:6px; border:1px solid #ef4444; background:#991b1b; color:#fff; font-size:11px; font-weight:bold; cursor:pointer;">⚔️ Strike Boss (-75 HP)</button>
+      <button type="button" onclick="exportCloudSyncCode()" style="padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#0c4a6e; color:#fff; font-size:11px; cursor:pointer;">☁️ Sync Out</button>
+      <button type="button" onclick="importCloudSyncCode()" style="padding:5px 8px; border-radius:6px; border:1px solid #34d399; background:#064e3b; color:#fff; font-size:11px; cursor:pointer;">📥 Sync In</button>
+    </div>
+  `;
+  host.appendChild(raidCard);
+});
