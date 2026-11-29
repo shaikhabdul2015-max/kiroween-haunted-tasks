@@ -294,3 +294,94 @@ async function handleAIBreakdown() {
 
   if (aiBtn) { aiBtn.innerText = "🪄 AI Breakdown"; aiBtn.disabled = false; }
 }
+
+// === STEP 2: PROCEDURAL AMBIENT SOUNDSCAPES (WEB AUDIO API) ===
+let ambientCtx = null;
+let ambientSource = null;
+let ambientGain = null;
+let currentSoundMode = 'off';
+
+function toggleAmbientSound(mode) {
+  if (ambientSource) {
+    try { ambientSource.stop(); } catch (e) {}
+    ambientSource = null;
+  }
+  if (currentSoundMode === mode || mode === 'off') {
+    currentSoundMode = 'off';
+    updateAmbientUI();
+    return;
+  }
+
+  currentSoundMode = mode;
+  if (!ambientCtx) {
+    ambientCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (ambientCtx.state === 'suspended') ambientCtx.resume();
+
+  const bufferSize = ambientCtx.sampleRate * 3;
+  const buffer = ambientCtx.createBuffer(1, bufferSize, ambientCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+
+  // Generate Brown/Pink Noise for Rain & Wind
+  let lastOut = 0.0;
+  for (let i = 0; i < bufferSize; i++) {
+    const white = Math.random() * 2 - 1;
+    data[i] = (lastOut + (0.02 * white)) / 1.02;
+    lastOut = data[i];
+    data[i] *= (mode === 'rain') ? 2.5 : 1.8;
+  }
+
+  const noise = ambientCtx.createBufferSource();
+  noise.buffer = buffer;
+  noise.loop = true;
+
+  const filter = ambientCtx.createBiquadFilter();
+  if (mode === 'rain') {
+    filter.type = 'bandpass';
+    filter.frequency.value = 900;
+    filter.Q.value = 0.6;
+  } else if (mode === 'wind') {
+    filter.type = 'lowpass';
+    filter.frequency.value = 320;
+  } else {
+    filter.type = 'lowpass';
+    filter.frequency.value = 140; // Deep Focus Hum
+  }
+
+  ambientGain = ambientCtx.createGain();
+  ambientGain.gain.value = 0.25;
+
+  noise.connect(filter);
+  filter.connect(ambientGain);
+  ambientGain.connect(ambientCtx.destination);
+  noise.start();
+  ambientSource = noise;
+
+  updateAmbientUI();
+}
+
+function updateAmbientUI() {
+  ['rain', 'wind', 'drone'].forEach(m => {
+    const btn = document.getElementById('amb-' + m);
+    if (btn) {
+      btn.style.background = (currentSoundMode === m) ? '#9333ea' : '#1f2937';
+      btn.style.borderColor = (currentSoundMode === m) ? '#c084fc' : '#4b5563';
+    }
+  });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const aiCoachBox = Array.from(document.querySelectorAll('div')).find(el => el.textContent && el.textContent.includes('FOCUS RITUAL'));
+  if (aiCoachBox && !document.getElementById('ambientBar')) {
+    const bar = document.createElement('div');
+    bar.id = 'ambientBar';
+    bar.style.cssText = 'display:flex; gap:6px; justify-content:center; margin-top:8px; flex-wrap:wrap;';
+    bar.innerHTML = `
+      <span style="font-size:12px; color:#cbd5e1; align-self:center;">🎧 Focus Audio:</span>
+      <button id="amb-rain" type="button" onclick="toggleAmbientSound('rain')" style="padding:4px 10px; border-radius:6px; border:1px solid #4b5563; background:#1f2937; color:#fff; font-size:12px; cursor:pointer;">🌧️ Rain</button>
+      <button id="amb-wind" type="button" onclick="toggleAmbientSound('wind')" style="padding:4px 10px; border-radius:6px; border:1px solid #4b5563; background:#1f2937; color:#fff; font-size:12px; cursor:pointer;">🌬️ Wind</button>
+      <button id="amb-drone" type="button" onclick="toggleAmbientSound('drone')" style="padding:4px 10px; border-radius:6px; border:1px solid #4b5563; background:#1f2937; color:#fff; font-size:12px; cursor:pointer;">🧘 Deep Hum</button>
+    `;
+    aiCoachBox.appendChild(bar);
+  }
+});
