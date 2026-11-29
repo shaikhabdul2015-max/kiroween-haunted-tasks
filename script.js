@@ -385,3 +385,21 @@ window.addEventListener('DOMContentLoaded', () => {
     aiCoachBox.appendChild(bar);
   }
 });
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (document.getElementById('ambientBar')) return;
+  const startBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent && b.textContent.includes('Start'));
+  const targetCard = startBtn ? (startBtn.closest('div[class]') || startBtn.parentElement.parentElement) : null;
+  if (targetCard) {
+    const bar = document.createElement('div');
+    bar.id = 'ambientBar';
+    bar.style.cssText = 'display:flex; gap:6px; justify-content:center; margin-top:10px; padding-top:8px; border-top:1px solid rgba(168,85,247,0.25); flex-wrap:wrap; width:100%;';
+    bar.innerHTML = `
+      <span style="font-size:12px; color:#cbd5e1; align-self:center;">🎧 Focus Audio:</span>
+      <button id="amb-rain" type="button" onclick="toggleAmbientSound('rain')" style="padding:5px 10px; border-radius:6px; border:1px solid #4b5563; background:#1f2937; color:#fff; font-size:12px; cursor:pointer;">🌧️ Rain</button>
+      <button id="amb-wind" type="button" onclick="toggleAmbientSound('wind')" style="padding:5px 10px; border-radius:6px; border:1px solid #4b5563; background:#1f2937; color:#fff; font-size:12px; cursor:pointer;">🌬️ Wind</button>
+      <button id="amb-drone" type="button" onclick="toggleAmbientSound('drone')" style="padding:5px 10px; border-radius:6px; border:1px solid #4b5563; background:#1f2937; color:#fff; font-size:12px; cursor:pointer;">🧘 Deep Hum</button>
+    `;
+    targetCard.appendChild(bar);
+  }
+});
