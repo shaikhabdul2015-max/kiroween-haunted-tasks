@@ -151,3 +151,87 @@ drawWsBars();
 
 function toggleTrack(id) { const t = tasks.find(x => x.id === id); if (t) { t.tracking = !t.tracking; saveAndRender(); } }
 setInterval(() => { let ch = false; tasks.forEach(t => { if (t.tracking && !t.done) { t.trackedSec = (t.trackedSec || 0) + 1; ch = true; } }); if (ch) localStorage.setItem("hauntedTasksPro", JSON.stringify(tasks)); }, 1000);
+
+// === GEMINI AI INTEGRATION ===
+function saveGeminiKey() {
+  const currentKey = localStorage.getItem('kiroween_gemini_key') || '';
+  const newKey = prompt("Paste your Google Gemini API Key here (get free key at ://google.com):", currentKey);
+  if (newKey !== null && newKey.trim() !== "") {
+    localStorage.setItem('kiroween_gemini_key', newKey.trim());
+    alert("✅ Gemini API Key saved securely in browser!");
+  }
+}
+
+async function handleAIBreakdown() {
+  const apiKey = localStorage.getItem('kiroween_gemini_key');
+  if (!apiKey) {
+    alert("⚠️ Please set your Gemini API Key first!");
+    saveGeminiKey();
+    return;
+  }
+
+  const inputBox = document.querySelector('input[type="text"]:not([id="importFile"])') || document.querySelector('input:not([type="file"])');
+  const goal = inputBox ? inputBox.value.trim() : "";
+
+  if (!goal) {
+    alert("Type a big goal in the task box first (e.g., 'Build a portfolio website')!");
+    return;
+  }
+
+  const aiBtn = document.getElementById('aiMagicBtn');
+  if (aiBtn) { aiBtn.innerText = "⏳ AI Thinking..."; aiBtn.disabled = true; }
+
+  try {
+    const url = `https://googleapis.com{apiKey}`;
+    const promptText = `You are a spooky RPG productivity assistant. Break down this goal into 4 short, actionable subtasks with tags like #coding or 15m. Return ONLY a JSON array of 4 strings. Goal: "${goal}"`;
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    });
+
+    if (!res.ok) throw new Error("Invalid API Key or network issue.");
+    const data = await res.json();
+    const subtasks = JSON.parse(data.candidates.content.parts.text);
+
+    subtasks.forEach(s => {
+      tasks.push({ text: `🪄 ${s}`, done: false });
+    });
+
+    if (typeof xp !== "undefined") xp += 25;
+    if (typeof saveAndRender === "function") saveAndRender();
+    if (typeof playSpookySound === "function") playSpookySound('levelup');
+    if (inputBox) inputBox.value = "";
+  } catch (err) {
+    alert("❌ AI Error: " + err.message);
+  } finally {
+    if (aiBtn) { aiBtn.innerText = "🪄 AI Breakdown"; aiBtn.disabled = false; }
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const inputBox = document.querySelector('input[type="text"]:not([id="importFile"])') || document.querySelector('input:not([type="file"])');
+  if (inputBox && inputBox.parentElement && !document.getElementById('aiMagicBtn')) {
+    const aiBtn = document.createElement('button');
+    aiBtn.id = 'aiMagicBtn';
+    aiBtn.type = 'button';
+    aiBtn.innerText = '🪄 AI Breakdown';
+    aiBtn.onclick = handleAIBreakdown;
+    aiBtn.style.cssText = 'margin-left:6px; padding:8px 12px; border-radius:8px; border:1px solid #a855f7; background:linear-gradient(135deg,#6b21a8,#9333ea); color:#fff; font-weight:bold; cursor:pointer;';
+
+    const keyBtn = document.createElement('button');
+    keyBtn.id = 'setApiKeyBtn';
+    keyBtn.type = 'button';
+    keyBtn.innerText = '🔑';
+    keyBtn.title = 'Set Gemini API Key';
+    keyBtn.onclick = saveGeminiKey;
+    keyBtn.style.cssText = 'margin-left:4px; padding:8px 10px; border-radius:8px; border:1px solid #4b5563; background:#1f2937; color:#fff; cursor:pointer;';
+
+    inputBox.parentElement.appendChild(aiBtn);
+    inputBox.parentElement.appendChild(keyBtn);
+  }
+});
