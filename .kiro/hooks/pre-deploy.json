@@ -1,0 +1,5 @@
+{
+  "name": "PWA Cache Verification",
+  "description": "Verify service worker and manifest integrity before deployment",
+  "trigger": "onSave"
+}
